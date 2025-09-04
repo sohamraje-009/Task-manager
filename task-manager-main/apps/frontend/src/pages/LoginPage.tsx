@@ -1,8 +1,8 @@
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useState } from 'react';
 import FormHelperText from '@mui/material/FormHelperText';
 import LoadingButton from '@mui/lab/LoadingButton';
 import SendIcon from '@mui/icons-material/Send';
@@ -20,6 +20,7 @@ import {
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContextProvider';
 
+// ✅ Schema
 const formSchema = z.object({
   email: z
     .string()
@@ -32,7 +33,7 @@ const formSchema = z.object({
     .min(3, 'Password must have min 3 characters')
 });
 
-type formType = z.infer<typeof formSchema>;
+type FormType = z.infer<typeof formSchema>;
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -47,30 +48,38 @@ const LoginPage = () => {
     control,
     handleSubmit,
     formState: { errors }
-  } = useForm<formType>({
+  } = useForm<FormType>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: '',
-      password: ''
+      email: 'xyz@gmail.com',
+      password: 'xyz123'
     }
   });
 
-  const onSubmit = async (data: z.infer<typeof formSchema>) => {
+  const onSubmit = async (data: FormType) => {
     try {
       setError(false);
       setErrorText('');
       setSubmitting(true);
-      const response = await fetch(
-        `${import.meta.env.VITE_API_LOGIN}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: data.email,
-            password: data.password
-          })
-        }
-      );
+
+      const loginUrl = import.meta.env.VITE_API_LOGIN;
+      console.log('Login API URL:', loginUrl);
+
+      if (!loginUrl) {
+        setError(true);
+        setErrorText('Login API endpoint is not set. Please check your .env file for VITE_API_LOGIN.');
+        setSubmitting(false);
+        return;
+      }
+
+      const response = await fetch(loginUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: data.email,
+          password: data.password
+        })
+      });
 
       if (response.ok) {
         const body = await response.json();
@@ -79,27 +88,18 @@ const LoginPage = () => {
       } else {
         setSubmitting(false);
         const body = await response.json();
-        if (body.error) {
-          setError(true);
-          setErrorText(body.error);
-        } else {
-          setError(true);
-          setErrorText('An unexpected error occurred');
-        }
+        setError(true);
+        setErrorText(body.error || 'An unexpected error occurred');
       }
     } catch (error) {
       setError(true);
-      setErrorText('An unexpected error is occured');
+      setErrorText('An unexpected error has occurred');
       setSubmitting(false);
     }
   };
 
-  const handleClickShowPassword = () =>
-    setShowPassword((show) => !show);
-
-  const handleMouseDownPassword = (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
+  const handleClickShowPassword = () => setShowPassword((show) => !show);
+  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
   };
 
@@ -110,22 +110,22 @@ const LoginPage = () => {
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        // Rebel effect: animated gradient background
         background: 'linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab)',
         backgroundSize: '400% 400%',
         animation: 'rebelGradient 15s ease infinite',
         padding: '1rem',
-        overflow: 'hidden', // Ensures the gradient edges don't cause scrollbars
+        overflow: 'hidden'
       }}
     >
-      <Container maxWidth="xs"
+      <Container
+        maxWidth="xs"
         sx={{
           backgroundColor: 'rgba(255, 255, 255, 0.9)',
           borderRadius: '15px',
           padding: '2rem',
           boxShadow: '0px 4px 20px rgba(0, 0, 0, 0.1)',
           backdropFilter: 'blur(5px)',
-          position: 'relative',
+          position: 'relative'
         }}
       >
         <Box sx={{ width: '30ch', marginX: 'auto' }}>
@@ -135,83 +135,73 @@ const LoginPage = () => {
               fontWeight: 600,
               marginBottom: '1rem',
               textAlign: 'center',
-              color: '#3f51b5',
+              color: '#3f51b5'
             }}
           >
             Welcome Back!
           </Typography>
         </Box>
+
+        {/* ✅ Form */}
         <form onSubmit={handleSubmit(onSubmit)}>
-          <Stack direction={'column'} spacing={1} alignItems={'center'}>
-            <FormControl
-              sx={{ m: 1, width: '30ch' }}
-              variant="outlined"
-            >
-              <InputLabel htmlFor="outlined-adornment-email">
-                Email
-              </InputLabel>
+          <Stack direction="column" spacing={1} alignItems="center">
+            {/* Email */}
+            <FormControl sx={{ m: 1, width: '30ch' }} variant="outlined">
+              <InputLabel htmlFor="outlined-adornment-email">Email</InputLabel>
               <Controller
                 name="email"
                 control={control}
                 render={({ field }) => (
                   <OutlinedInput
+                    {...field}
                     label="Email"
                     id="outlined-adornment-email"
                     type="email"
-                    {...field}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value)}
                   />
                 )}
               />
-              <FormHelperText
-                id="email-error-text"
-                error={errors.email?.message !== '' ? true : false}
-              >
+              <FormHelperText id="email-error-text" error={!!errors.email}>
                 {errors.email?.message}
               </FormHelperText>
             </FormControl>
 
-            <FormControl
-              sx={{ m: 1, width: '30ch' }}
-              variant="outlined"
-            >
-              <InputLabel htmlFor="outlined-adornment-password">
-                Password
-              </InputLabel>
+            {/* Password */}
+            <FormControl sx={{ m: 1, width: '30ch' }} variant="outlined">
+              <InputLabel htmlFor="outlined-adornment-password">Password</InputLabel>
               <Controller
                 name="password"
                 control={control}
                 render={({ field }) => (
                   <OutlinedInput
+                    {...field}
                     label="Password"
                     id="outlined-adornment-password"
                     type={showPassword ? 'text' : 'password'}
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value)}
                     endAdornment={
                       <InputAdornment position="end">
                         <IconButton
                           aria-label="toggle password visibility"
                           onClick={handleClickShowPassword}
                           onMouseDown={handleMouseDownPassword}
+                          edge="end"
                         >
-                          {showPassword ? (
-                            <VisibilityOff />
-                          ) : (
-                            <Visibility />
-                          )}
+                          {showPassword ? <VisibilityOff /> : <Visibility />}
                         </IconButton>
                       </InputAdornment>
                     }
-                    {...field}
                   />
                 )}
               />
-              <FormHelperText
-                id="password-error-text"
-                error={errors.password?.message !== '' ? true : false}
-              >
+              <FormHelperText id="password-error-text" error={!!errors.password}>
                 {errors.password?.message}
               </FormHelperText>
             </FormControl>
 
+            {/* Submit */}
             <Box sx={{ textAlign: 'center', marginTop: '1rem' }}>
               <LoadingButton
                 type="submit"
@@ -223,14 +213,14 @@ const LoginPage = () => {
                 sx={{
                   width: '10rem',
                   backgroundColor: '#4caf50',
-                  '&:hover': {
-                    backgroundColor: '#388e3c',
-                  },
+                  '&:hover': { backgroundColor: '#388e3c' }
                 }}
               >
                 <span>Login</span>
               </LoadingButton>
             </Box>
+
+            {/* Error Message */}
             {error && (
               <FormHelperText error={error} sx={{ marginTop: '1rem', textAlign: 'center' }}>
                 {errorText}
@@ -239,19 +229,14 @@ const LoginPage = () => {
           </Stack>
         </form>
       </Container>
-      {/* Global Style for Keyframes */}
+
+      {/* Gradient Animation */}
       <style>
         {`
           @keyframes rebelGradient {
-            0% {
-              background-position: 0% 50%;
-            }
-            50% {
-              background-position: 100% 50%;
-            }
-            100% {
-              background-position: 0% 50%;
-            }
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
           }
         `}
       </style>
